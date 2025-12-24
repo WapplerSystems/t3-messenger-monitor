@@ -1,0 +1,95 @@
+<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers"
+      data-namespace-typo3-fluid="true">
+<body>
+
+<h1>Messenger Monitor</h1>
+
+<div style="display:flex; gap: 24px; margin: 12px 0;">
+    <div><strong>Queued</strong>: <f:if condition="{summary.queued}"><f:then>{summary.queued}</f:then><f:else>n/a</f:else></f:if></div>
+    <div><strong>Running</strong>: n/a</div>
+    <div><strong>Failed</strong>: <f:if condition="{summary.failed}"><f:then>{summary.failed}</f:then><f:else>n/a</f:else></f:if></div>
+</div>
+
+<form method="get" style="display:flex; gap: 12px; align-items: end; margin: 16px 0;">
+    <div>
+        <label for="queue"><strong>Queue</strong></label><br />
+        <select id="queue" name="queue">
+            <f:for each="{queues}" as="q" key="qName">
+                <option value="{qName}" selected="{f:if(condition: '{qName}=={selectedQueue}', then: 'selected', else: '')}">
+                    {qName} ({q.type})
+                </option>
+            </f:for>
+        </select>
+    </div>
+
+    <div>
+        <label for="status"><strong>Status</strong></label><br />
+        <select id="status" name="status">
+            <option value="failed" selected="{f:if(condition: '{selectedStatus}==\'failed\'', then: 'selected')}">failed</option>
+            <option value="queued" selected="{f:if(condition: '{selectedStatus}==\'queued\'', then: 'selected')}">queued</option>
+            <option value="running" disabled="disabled">running (n/a)</option>
+        </select>
+    </div>
+
+    <div>
+        <label for="limit"><strong>Limit</strong></label><br />
+        <input id="limit" type="number" name="limit" min="1" max="200" value="{limit}" />
+    </div>
+
+    <div>
+        <button type="submit">Apply</button>
+    </div>
+</form>
+
+<f:if condition="{selectedQueue}">
+    <div style="margin: 10px 0;">
+        <strong>Selected:</strong> {selectedQueue} / {selectedStatus}
+        <f:if condition="{count}">
+            <span style="margin-left: 10px;"><strong>Count:</strong> {count}</span>
+        </f:if>
+    </div>
+</f:if>
+
+<f:if condition="{queues}">
+    <f:then>
+        <f:if condition="{rows}">
+            <f:then>
+                <table class="table table-striped" style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                    <tr>
+                        <th style="text-align:left;">Message</th>
+                        <th style="text-align:left;">Transport ID</th>
+                        <th style="text-align:left;">Created</th>
+                        <th style="text-align:left;">Available</th>
+                        <th style="text-align:left;">Failed</th>
+                        <th style="text-align:left;">Error</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <f:for each="{rows}" as="row">
+                        <tr>
+                            <td>{row.messageClass}</td>
+                            <td><f:if condition="{row.transportMessageId}"><f:then>{row.transportMessageId}</f:then><f:else>-</f:else></f:if></td>
+                            <td><f:if condition="{row.createdAt}"><f:then>{row.createdAt -> f:format.date(format: 'Y-m-d H:i:s')}</f:then><f:else>-</f:else></f:if></td>
+                            <td><f:if condition="{row.availableAt}"><f:then>{row.availableAt -> f:format.date(format: 'Y-m-d H:i:s')}</f:then><f:else>-</f:else></f:if></td>
+                            <td><f:if condition="{row.failedAt}"><f:then>{row.failedAt -> f:format.date(format: 'Y-m-d H:i:s')}</f:then><f:else>-</f:else></f:if></td>
+                            <td style="max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <f:if condition="{row.errorMessage}"><f:then>{row.errorMessage}</f:then><f:else>-</f:else></f:if>
+                            </td>
+                        </tr>
+                    </f:for>
+                    </tbody>
+                </table>
+            </f:then>
+            <f:else>
+                <div>No envelopes found (or receiver not listable).</div>
+            </f:else>
+        </f:if>
+    </f:then>
+    <f:else>
+        <div>No messenger receivers found. Ensure Symfony Messenger is configured and the service "messenger.receiver_locator" exists.</div>
+    </f:else>
+</f:if>
+
+</body>
+</html>

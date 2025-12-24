@@ -1,0 +1,15 @@
+services:
+  WapplerSystems\MessengerMonitor\:
+    resource: '../Classes/*'
+    autowire: true
+    autoconfigure: true
+    public: false
+
+  WapplerSystems\MessengerMonitor\Controller\Backend\MessengerMonitorController:
+    public: true
+
+  WapplerSystems\MessengerMonitor\Service\QueueDiscoveryService:
+    public: true
+
+  WapplerSystems\MessengerMonitor\Service\EnvelopeReaderService:
+    public: true

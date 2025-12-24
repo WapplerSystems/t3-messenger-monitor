@@ -1,0 +1,21 @@
+{
+  "name": "wapplersystems/messenger-monitor",
+  "type": "typo3-cms-extension",
+  "description": "TYPO3 backend module to monitor Symfony Messenger queues (queued/failed; running optional).",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": "^8.2",
+    "typo3/cms-core": "^13.4",
+    "symfony/messenger": "^6.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "WapplerSystems\\MessengerMonitor\\": "Classes/"
+    }
+  },
+  "extra": {
+    "typo3/cms": {
+      "extension-key": "messenger_monitor"
+    }
+  }
+}
