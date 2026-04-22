@@ -4,141 +4,107 @@ declare(strict_types=1);
 
 namespace WapplerSystems\MessengerMonitor\Service;
 
-use Psr\Container\ContainerInterface;
-use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Stamp\DelayStamp;
-use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
-use Symfony\Component\Messenger\Stamp\ReceivedStamp;
-use Symfony\Component\Messenger\Stamp\SentStamp;
-use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
-use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use WapplerSystems\MessengerMonitor\Domain\Dto\EnvelopeRow;
 
 final class EnvelopeReaderService
 {
     public function __construct(
-        private readonly ContainerInterface $container,
+        private readonly ConnectionPool $connectionPool,
     ) {}
 
     /**
      * @return EnvelopeRow[]
      */
-    public function listEnvelopes(string $queueName, string $status, int $limit = 50): array
+    public function listEnvelopes(string $queueName = '', string $status = '', int $limit = 50): array
     {
-        $receiver = $this->getReceiver($queueName);
-        if (!$receiver instanceof ListableReceiverInterface) {
-            return [];
+        $connection = $this->connectionPool->getConnectionForTable('sys_messenger_messages');
+        $queryBuilder = $connection->createQueryBuilder();
+
+        $queryBuilder
+            ->select('id', 'body', 'queue_name', 'created_at', 'available_at', 'delivered_at')
+            ->from('sys_messenger_messages')
+            ->orderBy('created_at', 'DESC')
+            ->setMaxResults($limit);
+
+        if ($queueName !== '') {
+            $queryBuilder->andWhere(
+                $queryBuilder->expr()->eq('queue_name', $queryBuilder->createNamedParameter($queueName))
+            );
         }
 
-        // MVP: queued/failed nutzen beide listable receiver -> all() und dann limitieren.
-        // Achtung: bei großen Queues kann das teuer sein; später transport-spezifisch optimieren.
-        $rows = [];
-        $count = 0;
+        if ($status === 'pending') {
+            $queryBuilder->andWhere($queryBuilder->expr()->isNull('delivered_at'));
+        } elseif ($status === 'processing') {
+            $queryBuilder->andWhere($queryBuilder->expr()->isNotNull('delivered_at'));
+        }
 
-        foreach ($receiver->all() as $envelope) {
-            if (!$envelope instanceof Envelope) {
-                continue;
-            }
-            $rows[] = $this->mapEnvelope($envelope, $status);
-            $count++;
-            if ($count >= $limit) {
-                break;
-            }
+        $result = $queryBuilder->executeQuery();
+        $rows = [];
+
+        while ($row = $result->fetchAssociative()) {
+            $messageClass = $this->extractMessageClass((string)$row['body']);
+            $deliveredAt = $row['delivered_at'] ? new \DateTimeImmutable((string)$row['delivered_at']) : null;
+
+            $rows[] = new EnvelopeRow(
+                id: (int)$row['id'],
+                messageClass: $messageClass,
+                queueName: (string)$row['queue_name'],
+                createdAt: new \DateTimeImmutable((string)$row['created_at']),
+                availableAt: new \DateTimeImmutable((string)$row['available_at']),
+                deliveredAt: $deliveredAt,
+                status: $deliveredAt !== null ? 'processing' : 'pending',
+            );
         }
 
         return $rows;
     }
 
-    public function countEnvelopes(string $queueName): ?int
+    public function countByQueue(string $queueName): array
     {
-        $receiver = $this->getReceiver($queueName);
+        $connection = $this->connectionPool->getConnectionForTable('sys_messenger_messages');
+        $queryBuilder = $connection->createQueryBuilder();
 
-        // Some receivers implement count()
-        if (is_object($receiver) && method_exists($receiver, 'count')) {
-            try {
-                /** @var int $c */
-                $c = $receiver->count();
-                return $c;
-            } catch (\Throwable) {
-                return null;
-            }
-        }
-        return null;
+        $result = $queryBuilder
+            ->addSelectLiteral('COUNT(*) AS total')
+            ->addSelectLiteral('SUM(CASE WHEN delivered_at IS NULL THEN 1 ELSE 0 END) AS pending')
+            ->addSelectLiteral('SUM(CASE WHEN delivered_at IS NOT NULL THEN 1 ELSE 0 END) AS processing')
+            ->from('sys_messenger_messages')
+            ->where($queryBuilder->expr()->eq('queue_name', $queryBuilder->createNamedParameter($queueName)))
+            ->executeQuery()
+            ->fetchAssociative();
+
+        return [
+            'total' => (int)($result['total'] ?? 0),
+            'pending' => (int)($result['pending'] ?? 0),
+            'processing' => (int)($result['processing'] ?? 0),
+        ];
     }
 
-    private function getReceiver(string $queueName): ?object
+    /**
+     * Extract the message class name from the serialized PHP body.
+     */
+    private function extractMessageClass(string $body): string
     {
-        $locatorId = 'messenger.receiver_locator';
-        if (!$this->container->has($locatorId)) {
-            return null;
+        // Body is PHP-serialized. Backslashes may be escaped.
+        // Find all O:<len>:"<ClassName>" patterns and return the one that isn't Envelope.
+        if (preg_match_all('/O:\d+:\\\\"([^"]+)\\\\"/', $body, $matches)) {
+            foreach ($matches[1] as $class) {
+                $class = str_replace('\\\\', '\\', $class);
+                if (!str_contains($class, 'Envelope')) {
+                    return $class;
+                }
+            }
         }
-        $locator = $this->container->get($locatorId);
-
-        if (method_exists($locator, 'getReceiver')) {
-            return $locator->getReceiver($queueName);
-        }
-        if ($locator instanceof ContainerInterface && $locator->has($queueName)) {
-            return $locator->get($queueName);
-        }
-        return null;
-    }
-
-    private function mapEnvelope(Envelope $envelope, string $status): EnvelopeRow
-    {
-        $message = $envelope->getMessage();
-        $messageClass = is_object($message) ? $message::class : gettype($message);
-
-        $transportMessageId = null;
-        $stamp = $envelope->last(TransportMessageIdStamp::class);
-        if ($stamp instanceof TransportMessageIdStamp) {
-            $transportMessageId = (string)$stamp->getId();
-        }
-
-        // createdAt: best effort (SentStamp has timestamp in newer versions; otherwise n/a)
-        $createdAt = null;
-        $sent = $envelope->last(SentStamp::class);
-        if ($sent instanceof SentStamp && method_exists($sent, 'getSentAt')) {
-            $dt = $sent->getSentAt();
-            if ($dt instanceof \DateTimeImmutable) {
-                $createdAt = $dt;
-            } elseif ($dt instanceof \DateTimeInterface) {
-                $createdAt = \DateTimeImmutable::createFromInterface($dt);
+        // Fallback: unescaped serialization
+        if (preg_match_all('/O:\d+:"([^"]+)"/', $body, $matches)) {
+            foreach ($matches[1] as $class) {
+                if (!str_contains($class, 'Envelope')) {
+                    return $class;
+                }
             }
         }
 
-        // availableAt: best effort via DelayStamp (approx)
-        $availableAt = null;
-        $delay = $envelope->last(DelayStamp::class);
-        if ($delay instanceof DelayStamp && $createdAt instanceof \DateTimeImmutable) {
-            $availableAt = $createdAt->modify('+' . ((int)$delay->getDelay()) . ' milliseconds');
-        }
-
-        // failedAt + error
-        $failedAt = null;
-        $errorMessage = null;
-
-        $error = $envelope->last(ErrorDetailsStamp::class);
-        if ($error instanceof ErrorDetailsStamp) {
-            $errorMessage = $error->getExceptionMessage();
-            $dt = $error->getExceptionDate();
-            if ($dt instanceof \DateTimeInterface) {
-                $failedAt = \DateTimeImmutable::createFromInterface($dt);
-            }
-        }
-
-        // small hint: received
-        $received = $envelope->last(ReceivedStamp::class);
-        if ($received instanceof ReceivedStamp && $createdAt === null) {
-            // no reliable timestamp, keep null
-        }
-
-        return new EnvelopeRow(
-            messageClass: $messageClass,
-            transportMessageId: $transportMessageId,
-            createdAt: $createdAt,
-            availableAt: $availableAt,
-            failedAt: $failedAt,
-            errorMessage: $errorMessage,
-        );
+        return 'unknown';
     }
 }

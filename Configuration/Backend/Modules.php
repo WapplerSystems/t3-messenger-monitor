@@ -7,7 +7,7 @@ return [
         'access' => 'admin',
         'workspaces' => 'live',
         'path' => '/module/tools/messenger-monitor',
-        'iconIdentifier' => 'actions-system-extension-update', // placeholder
+        'iconIdentifier' => 'actions-system-extension-update',
         'labels' => 'LLL:EXT:messenger_monitor/Resources/Private/Language/locallang_mod.xlf',
         'routes' => [
             '_default' => [

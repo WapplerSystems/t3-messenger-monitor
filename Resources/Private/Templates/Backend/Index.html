@@ -1,95 +1,154 @@
 <html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers"
+      xmlns:be="http://typo3.org/ns/TYPO3/CMS/Backend/ViewHelpers"
       data-namespace-typo3-fluid="true">
-<body>
 
-<h1>Messenger Monitor</h1>
+<f:layout name="Module" />
 
-<div style="display:flex; gap: 24px; margin: 12px 0;">
-    <div><strong>Queued</strong>: <f:if condition="{summary.queued}"><f:then>{summary.queued}</f:then><f:else>n/a</f:else></f:if></div>
-    <div><strong>Running</strong>: n/a</div>
-    <div><strong>Failed</strong>: <f:if condition="{summary.failed}"><f:then>{summary.failed}</f:then><f:else>n/a</f:else></f:if></div>
-</div>
+<f:section name="Content">
 
-<form method="get" style="display:flex; gap: 12px; align-items: end; margin: 16px 0;">
-    <div>
-        <label for="queue"><strong>Queue</strong></label><br />
-        <select id="queue" name="queue">
-            <f:for each="{queues}" as="q" key="qName">
-                <option value="{qName}" selected="{f:if(condition: '{qName}=={selectedQueue}', then: 'selected', else: '')}">
-                    {qName} ({q.type})
-                </option>
-            </f:for>
-        </select>
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h3 class="card-title">{totalQueues}</h3>
+                    <p class="text-muted">Queues</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h3 class="card-title">{totalPending}</h3>
+                    <p class="text-muted">Pending</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body text-center">
+                    <h3 class="card-title">{totalProcessing}</h3>
+                    <p class="text-muted">Processing</p>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <div>
-        <label for="status"><strong>Status</strong></label><br />
-        <select id="status" name="status">
-            <option value="failed" selected="{f:if(condition: '{selectedStatus}==\'failed\'', then: 'selected')}">failed</option>
-            <option value="queued" selected="{f:if(condition: '{selectedStatus}==\'queued\'', then: 'selected')}">queued</option>
-            <option value="running" disabled="disabled">running (n/a)</option>
-        </select>
-    </div>
-
-    <div>
-        <label for="limit"><strong>Limit</strong></label><br />
-        <input id="limit" type="number" name="limit" min="1" max="200" value="{limit}" />
-    </div>
-
-    <div>
-        <button type="submit">Apply</button>
-    </div>
-</form>
-
-<f:if condition="{selectedQueue}">
-    <div style="margin: 10px 0;">
-        <strong>Selected:</strong> {selectedQueue} / {selectedStatus}
-        <f:if condition="{count}">
-            <span style="margin-left: 10px;"><strong>Count:</strong> {count}</span>
-        </f:if>
-    </div>
-</f:if>
-
-<f:if condition="{queues}">
-    <f:then>
-        <f:if condition="{rows}">
-            <f:then>
-                <table class="table table-striped" style="width: 100%; border-collapse: collapse;">
+    <f:if condition="{queues}">
+        <f:then>
+            <h2>Queues</h2>
+            <div class="table-fit mb-4">
+                <table class="table table-striped table-hover">
                     <thead>
-                    <tr>
-                        <th style="text-align:left;">Message</th>
-                        <th style="text-align:left;">Transport ID</th>
-                        <th style="text-align:left;">Created</th>
-                        <th style="text-align:left;">Available</th>
-                        <th style="text-align:left;">Failed</th>
-                        <th style="text-align:left;">Error</th>
-                    </tr>
+                        <tr>
+                            <th>Queue</th>
+                            <th class="text-end">Pending</th>
+                            <th class="text-end">Processing</th>
+                            <th class="text-end">Total</th>
+                        </tr>
                     </thead>
                     <tbody>
-                    <f:for each="{rows}" as="row">
-                        <tr>
-                            <td>{row.messageClass}</td>
-                            <td><f:if condition="{row.transportMessageId}"><f:then>{row.transportMessageId}</f:then><f:else>-</f:else></f:if></td>
-                            <td><f:if condition="{row.createdAt}"><f:then>{row.createdAt -> f:format.date(format: 'Y-m-d H:i:s')}</f:then><f:else>-</f:else></f:if></td>
-                            <td><f:if condition="{row.availableAt}"><f:then>{row.availableAt -> f:format.date(format: 'Y-m-d H:i:s')}</f:then><f:else>-</f:else></f:if></td>
-                            <td><f:if condition="{row.failedAt}"><f:then>{row.failedAt -> f:format.date(format: 'Y-m-d H:i:s')}</f:then><f:else>-</f:else></f:if></td>
-                            <td style="max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                <f:if condition="{row.errorMessage}"><f:then>{row.errorMessage}</f:then><f:else>-</f:else></f:if>
-                            </td>
-                        </tr>
-                    </f:for>
+                        <f:for each="{queues}" as="q" key="qName">
+                            <tr class="{f:if(condition: '{qName} == {selectedQueue}', then: 'table-active')}">
+                                <td>
+                                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: qName}')}" style="text-decoration: none; font-weight: bold;">
+                                        {qName}
+                                    </a>
+                                </td>
+                                <td class="text-end">
+                                    <f:if condition="{q.pending} > 0">
+                                        <f:then><span class="badge" style="background-color: #ff8700; color: #fff">{q.pending}</span></f:then>
+                                        <f:else><span class="text-muted">0</span></f:else>
+                                    </f:if>
+                                </td>
+                                <td class="text-end">
+                                    <f:if condition="{q.processing} > 0">
+                                        <f:then><span class="badge" style="background-color: #0078e6; color: #fff">{q.processing}</span></f:then>
+                                        <f:else><span class="text-muted">0</span></f:else>
+                                    </f:if>
+                                </td>
+                                <td class="text-end"><strong>{q.total}</strong></td>
+                            </tr>
+                        </f:for>
                     </tbody>
                 </table>
-            </f:then>
-            <f:else>
-                <div>No envelopes found (or receiver not listable).</div>
-            </f:else>
-        </f:if>
-    </f:then>
-    <f:else>
-        <div>No messenger receivers found. Ensure Symfony Messenger is configured and the service "messenger.receiver_locator" exists.</div>
-    </f:else>
-</f:if>
+            </div>
 
-</body>
+            <f:if condition="{selectedQueue}">
+                <h2>Messages: {selectedQueue}</h2>
+
+                <div class="mb-3 d-flex gap-2 align-items-center">
+                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: selectedQueue}')}"
+                       class="btn btn-sm {f:if(condition: '{selectedStatus} == \'\'', then: 'btn-primary', else: 'btn-outline-secondary')}">
+                        All
+                    </a>
+                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: selectedQueue, status: \'pending\'}')}"
+                       class="btn btn-sm {f:if(condition: '{selectedStatus} == \'pending\'', then: 'btn-primary', else: 'btn-outline-secondary')}">
+                        Pending
+                    </a>
+                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: selectedQueue, status: \'processing\'}')}"
+                       class="btn btn-sm {f:if(condition: '{selectedStatus} == \'processing\'', then: 'btn-primary', else: 'btn-outline-secondary')}">
+                        Processing
+                    </a>
+                </div>
+
+                <f:if condition="{rows}">
+                    <f:then>
+                        <div class="table-fit">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Message</th>
+                                        <th>Queue</th>
+                                        <th>Status</th>
+                                        <th>Created</th>
+                                        <th>Available</th>
+                                        <th>Delivered</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <f:for each="{rows}" as="row">
+                                        <tr>
+                                            <td>{row.id}</td>
+                                            <td>
+                                                <small title="{row.messageClass}">{row.messageClass}</small>
+                                            </td>
+                                            <td>{row.queueName}</td>
+                                            <td>
+                                                <f:if condition="{row.status} == 'pending'">
+                                                    <f:then><span class="badge" style="background-color: #ff8700; color: #fff">pending</span></f:then>
+                                                    <f:else><span class="badge" style="background-color: #0078e6; color: #fff">processing</span></f:else>
+                                                </f:if>
+                                            </td>
+                                            <td><f:format.date format="Y-m-d H:i:s">{row.createdAt}</f:format.date></td>
+                                            <td><f:format.date format="Y-m-d H:i:s">{row.availableAt}</f:format.date></td>
+                                            <td>
+                                                <f:if condition="{row.deliveredAt}">
+                                                    <f:then><f:format.date format="Y-m-d H:i:s">{row.deliveredAt}</f:format.date></f:then>
+                                                    <f:else><span class="text-muted">-</span></f:else>
+                                                </f:if>
+                                            </td>
+                                        </tr>
+                                    </f:for>
+                                </tbody>
+                            </table>
+                        </div>
+                    </f:then>
+                    <f:else>
+                        <div class="callout callout-info">
+                            No messages found in queue "{selectedQueue}"{f:if(condition: selectedStatus, then: ' with status "{selectedStatus}"')}.
+                        </div>
+                    </f:else>
+                </f:if>
+            </f:if>
+        </f:then>
+        <f:else>
+            <div class="callout callout-warning">
+                No messages in the messenger queue table. Dispatch some messages first.
+            </div>
+        </f:else>
+    </f:if>
+
+</f:section>
+
 </html>
