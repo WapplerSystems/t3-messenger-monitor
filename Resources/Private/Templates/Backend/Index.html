@@ -50,7 +50,7 @@
                         <f:for each="{queues}" as="q" key="qName">
                             <tr class="{f:if(condition: '{qName} == {selectedQueue}', then: 'table-active')}" data-queue="{qName}">
                                 <td>
-                                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: qName}')}" style="text-decoration: none; font-weight: bold;">
+                                    <a href="{be:moduleLink(route: 'system_messengermonitor', arguments: '{queue: qName}')}" style="text-decoration: none; font-weight: bold;">
                                         {qName}
                                     </a>
                                 </td>
@@ -77,15 +77,15 @@
                 <h2>Messages: <span id="mm-selected-queue">{selectedQueue}</span></h2>
 
                 <div class="mb-3 d-flex gap-2 align-items-center">
-                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: selectedQueue}')}"
+                    <a href="{be:moduleLink(route: 'system_messengermonitor', arguments: '{queue: selectedQueue}')}"
                        class="btn btn-sm {f:if(condition: '{selectedStatus} == \'\'', then: 'btn-primary', else: 'btn-outline-secondary')}">
                         All
                     </a>
-                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: selectedQueue, status: \'pending\'}')}"
+                    <a href="{be:moduleLink(route: 'system_messengermonitor', arguments: '{queue: selectedQueue, status: \'pending\'}')}"
                        class="btn btn-sm {f:if(condition: '{selectedStatus} == \'pending\'', then: 'btn-primary', else: 'btn-outline-secondary')}">
                         Pending
                     </a>
-                    <a href="{be:moduleLink(route: 'tools_messengermonitor', arguments: '{queue: selectedQueue, status: \'processing\'}')}"
+                    <a href="{be:moduleLink(route: 'system_messengermonitor', arguments: '{queue: selectedQueue, status: \'processing\'}')}"
                        class="btn btn-sm {f:if(condition: '{selectedStatus} == \'processing\'', then: 'btn-primary', else: 'btn-outline-secondary')}">
                         Processing
                     </a>
