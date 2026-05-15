@@ -7,7 +7,7 @@ return [
         'access' => 'admin',
         'workspaces' => 'live',
         'path' => '/module/system/messenger-monitor',
-        'iconIdentifier' => 'actions-envelope-open-text',
+        'iconIdentifier' => 'module-messengermonitor',
         'labels' => 'LLL:EXT:messenger_monitor/Resources/Private/Language/locallang_mod.xlf',
         'aliases' => ['tools_messengermonitor'],
         'routes' => [
